@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Outlive デイリーログ入力</title>
+<style>
+  :root {
+    --bg: #f6f7f5;
+    --card: #ffffff;
+    --accent: #2f5d50;
+    --accent-light: #e6efe9;
+    --text: #1f2933;
+    --muted: #616e7c;
+    --border: #d9e2ec;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .container { max-width: 600px; margin: 0 auto; padding-bottom: 40px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  h1 { font-size: 1.25rem; margin: 0; color: var(--accent); }
+  .reset-btn {
+    background: none; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 12px; font-size: 0.85rem; color: var(--muted); cursor: pointer;
+  }
+  .card {
+    background: var(--card); border-radius: 14px; padding: 16px;
+    margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .card h2 { font-size: 1rem; margin: 0 0 12px; color: var(--accent); }
+  .q-block { margin-bottom: 14px; }
+  .q-block:last-child { margin-bottom: 0; }
+  .q-title { font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
+  .options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opt-btn {
+    flex: 1 1 calc(50% - 8px); min-width: 120px;
+    padding: 10px 8px; border: 1px solid var(--border); border-radius: 10px;
+    background: #fff; color: var(--text); font-size: 0.85rem;
+    cursor: pointer; text-align: center; transition: 0.15s;
+  }
+  .opt-btn.selected {
+    background: var(--accent-light); border-color: var(--accent);
+    color: var(--accent); font-weight: 600;
+  }
+  textarea {
+    width: 100%; min-height: 70px; padding: 10px; border: 1px solid var(--border);
+    border-radius: 10px; font-size: 0.9rem; font-family: inherit; resize: vertical;
+  }
+  .upload-area {
+    border: 2px dashed var(--border); border-radius: 10px; padding: 18px;
+    text-align: center; color: var(--muted); font-size: 0.85rem; cursor: pointer;
+  }
+  .upload-area.dragover { border-color: var(--accent); background: var(--accent-light); }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .thumb-wrap { position: relative; width: 72px; height: 72px; }
+  .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+  .del-btn {
+    position: absolute; top: -6px; right: -6px; width: 22px; height: 22px;
+    border-radius: 50%; border: none; background: #333; color: #fff;
+    font-size: 12px; cursor: pointer; line-height: 22px; text-align: center; padding: 0;
+  }
+  .preview-box {
+    background: #f0f4f1; border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; font-size: 0.85rem; white-space: pre-wrap; margin-bottom: 12px;
+  }
+  .copy-btn {
+    width: 100%; padding: 14px; border: none; border-radius: 12px;
+    background: var(--accent); color: #fff; font-size: 1rem; font-weight: 600;
+    cursor: pointer;
+  }
+  .copy-btn.copied { background: #1e7e34; }
+  .note { font-size: 0.78rem; color: var(--muted); margin-top: 6px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Outlive デイリーログ入力</h1>
+    <button class="reset-btn" onclick="resetAll()">リセット</button>
+  </header>
+
+  <div id="questions-root"></div>
+
+  <div class="card">
+    <h2>その他コメント</h2>
+    <textarea id="comment" placeholder="済んだ運動、腰の状態、予定など" oninput="updatePreview()"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>スクショ確認（Garmin / OMRON）<span id="img-count" style="font-weight:normal;font-size:0.85rem;color:#616e7c;">（0枚）</span></h2>
+    <div class="upload-area" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      タップして画像を選択（またはドラッグ＆ドロップ）
+      <input type="file" id="file-input" accept="image/*" multiple hidden>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="note">※ブラウザ上で枚数確認のみ行うため、送信時はチャットにも画像を添付してください</div>
+  </div>
+
+  <div class="card">
+    <h2>出力プレビュー</h2>
+    <div class="preview-box" id="preview"></div>
+    <button class="copy-btn" id="copy-btn" onclick="copyText()">結果をコピー</button>
+  </div>
+</div>
+
+<script>
+// ★ここを書き換えるだけで質問や選択肢を変更できます
+const SECTIONS = [
+  {
+    title: "1. 睡眠と回復",
+    items: [
+      { id: "sleep_in", label: "1 寝つき", options: ["10分以内", "20分以内", "20〜40分", "40分以上"] },
+      { id: "wake", label: "2 中途覚醒", options: ["なし", "1回（問題なし）", "2回（やや影響あり）", "3回以上・長時間"] },
+      { id: "feel_wake", label: "3 起床感", options: ["良い", "普通", "悪い", "非常に悪い"] },
+      { id: "recovery", label: "4 回復感", options: ["良い", "普通", "悪い"] }
+    ]
+  },
+  {
+    title: "2. 体と気持ち",
+    items: [
+      { id: "fatigue", label: "1 疲労感", options: ["なし", "軽い", "中", "強"] },
+      { id: "soreness", label: "2 筋肉痛", options: ["なし", "軽い", "中", "高"] },
+      { id: "stress", label: "3 ストレス", options: ["なし", "軽い", "中", "高"] }
+    ]
+  }
+];
+
+const answers = {};
+let images = [];
+
+function renderQuestions() {
+  const root = document.getElementById("questions-root");
+  root.innerHTML = "";
+  SECTIONS.forEach((sec, sIdx) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<h2>${sec.title}</h2>`;
+    sec.items.forEach((item, iIdx) => {
+      const qBlock = document.createElement("div");
+      qBlock.className = "q-block";
+      qBlock.innerHTML = `<div class="q-title">${item.label}</div>`;
+      const optsDiv = document.createElement("div");
+      optsDiv.className = "options";
+      item.options.forEach((optText, oIdx) => {
+        const btn = document.createElement("button");
+        btn.className = "opt-btn" + (answers[item.id] === oIdx ? " selected" : "");
+        btn.textContent = `${oIdx + 1}) ${optText}`;
+        btn.onclick = () => {
+          answers[item.id] = oIdx;
+          renderQuestions();
+          updatePreview();
+        };
+        optsDiv.appendChild(btn);
+      });
+      qBlock.appendChild(optsDiv);
+      card.appendChild(qBlock);
+    });
+    root.appendChild(card);
+  });
+}
+
+function updatePreview() {
+  const lines = [];
+  SECTIONS.forEach(sec => {
+    const codes = sec.items.map((item, iIdx) => {
+      const val = answers[item.id];
+      return val !== undefined ? `${iIdx + 1}-${val + 1}` : `${iIdx + 1}-?`;
+    }).join(", ");
+    lines.push(`${sec.title}：${codes}`);
+  });
+  const comment = document.getElementById("comment").value.trim();
+  if (comment) lines.push(`コメント：${comment}`);
+  if (images.length > 0) lines.push(`添付画像：${images.length}枚（チャットに一緒に添付）`);
+  document.getElementById("preview").textContent = lines.join("\n");
+}
+
+function copyText() {
+  const text = document.getElementById("preview").textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById("copy-btn");
+    btn.textContent = "コピーしました！";
+    btn.classList.add("copied");
+    setTimeout(() => {
+      btn.textContent = "結果をコピー";
+      btn.classList.remove("copied");
+    }, 1800);
+  });
+}
+
+function resetAll() {
+  for (const k in answers) delete answers[k];
+  document.getElementById("comment").value = "";
+  images = [];
+  renderThumbs();
+  renderQuestions();
+  updatePreview();
+}
+
+function handleFiles(files) {
+  [...files].forEach(file => {
+    if (!file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      images.push(e.target.result);
+      renderThumbs();
+      updatePreview();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderThumbs() {
+  const thumbs = document.getElementById("thumbs");
+  thumbs.innerHTML = "";
+  images.forEach((src, idx) => {
+    const wrap = document.createElement("div");
+    wrap.className = "thumb-wrap";
+    wrap.innerHTML = `<img src="${src}"><button class="del-btn" onclick="removeImg(${idx})">×</button>`;
+    thumbs.appendChild(wrap);
+  });
+  document.getElementById("img-count").textContent = `（${images.length}枚）`;
+}
+
+function removeImg(idx) {
+  images.splice(idx, 1);
+  renderThumbs();
+  updatePreview();
+}
+
+document.getElementById("file-input").addEventListener("change", e => {
+  handleFiles(e.target.files);
+  e.target.value = "";
+});
+
+const dropZone = document.getElementById("drop-zone");
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+dropZone.addEventListener("drop", e => {
+  e.preventDefault();
+  dropZone.classList.remove("dragover");
+  handleFiles(e.dataTransfer.files);
+});
+
+renderQuestions();
+updatePreview();
+</script>
+</body>
+</html>
