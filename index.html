@@ -16,12 +16,9 @@
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0;
-    padding: 16px;
+    margin: 0; padding: 16px;
     font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.5;
+    background: var(--bg); color: var(--text); line-height: 1.5;
   }
   .container { max-width: 600px; margin: 0 auto; padding-bottom: 40px; }
   header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
@@ -53,30 +50,22 @@
     width: 100%; min-height: 70px; padding: 10px; border: 1px solid var(--border);
     border-radius: 10px; font-size: 0.9rem; font-family: inherit; resize: vertical;
   }
-  .upload-area {
-    border: 2px dashed var(--border); border-radius: 10px; padding: 18px;
-    text-align: center; color: var(--muted); font-size: 0.85rem; cursor: pointer;
-  }
-  .upload-area.dragover { border-color: var(--accent); background: var(--accent-light); }
-  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .thumb-wrap { position: relative; width: 72px; height: 72px; }
-  .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
-  .del-btn {
-    position: absolute; top: -6px; right: -6px; width: 22px; height: 22px;
-    border-radius: 50%; border: none; background: #333; color: #fff;
-    font-size: 12px; cursor: pointer; line-height: 22px; text-align: center; padding: 0;
-  }
   .preview-box {
     background: #f0f4f1; border: 1px solid var(--border); border-radius: 10px;
     padding: 12px; font-size: 0.85rem; white-space: pre-wrap; margin-bottom: 12px;
   }
+  .btn-group { display: flex; flex-direction: column; gap: 10px; }
   .copy-btn {
     width: 100%; padding: 14px; border: none; border-radius: 12px;
     background: var(--accent); color: #fff; font-size: 1rem; font-weight: 600;
     cursor: pointer;
   }
   .copy-btn.copied { background: #1e7e34; }
-  .note { font-size: 0.78rem; color: var(--muted); margin-top: 6px; text-align: center; }
+  .open-btn {
+    width: 100%; padding: 12px; border: 1px solid var(--accent); border-radius: 12px;
+    background: #fff; color: var(--accent); font-size: 0.95rem; font-weight: 600;
+    cursor: pointer; text-align: center; text-decoration: none; display: block;
+  }
 </style>
 </head>
 <body>
@@ -94,23 +83,19 @@
   </div>
 
   <div class="card">
-    <h2>スクショ確認（Garmin / OMRON）<span id="img-count" style="font-weight:normal;font-size:0.85rem;color:#616e7c;">（0枚）</span></h2>
-    <div class="upload-area" id="drop-zone" onclick="document.getElementById('file-input').click()">
-      タップして画像を選択（またはドラッグ＆ドロップ）
-      <input type="file" id="file-input" accept="image/*" multiple hidden>
-    </div>
-    <div class="thumbs" id="thumbs"></div>
-    <div class="note">※ブラウザ上で枚数確認のみ行うため、送信時はチャットにも画像を添付してください</div>
-  </div>
-
-  <div class="card">
     <h2>出力プレビュー</h2>
     <div class="preview-box" id="preview"></div>
-    <button class="copy-btn" id="copy-btn" onclick="copyText()">結果をコピー</button>
+    <div class="btn-group">
+      <button class="copy-btn" id="copy-btn" onclick="copyAndOpen()">コピーしてチャットを開く</button>
+      <a class="open-btn" id="chat-link" href="#" target="_blank" rel="noopener">チャットだけ開く</a>
+    </div>
   </div>
 </div>
 
 <script>
+// ★ここに「Outliveデイリーログ用チャット」のURLを貼ってください
+const CHAT_URL = "https://gemini.google.com/";
+
 // ★ここを書き換えるだけで質問や選択肢を変更できます
 const SECTIONS = [
   {
@@ -133,16 +118,16 @@ const SECTIONS = [
 ];
 
 const answers = {};
-let images = [];
+document.getElementById("chat-link").href = CHAT_URL;
 
 function renderQuestions() {
   const root = document.getElementById("questions-root");
   root.innerHTML = "";
-  SECTIONS.forEach((sec, sIdx) => {
+  SECTIONS.forEach(sec => {
     const card = document.createElement("div");
     card.className = "card";
     card.innerHTML = `<h2>${sec.title}</h2>`;
-    sec.items.forEach((item, iIdx) => {
+    sec.items.forEach(item => {
       const qBlock = document.createElement("div");
       qBlock.className = "q-block";
       qBlock.innerHTML = `<div class="q-title">${item.label}</div>`;
@@ -177,76 +162,31 @@ function updatePreview() {
   });
   const comment = document.getElementById("comment").value.trim();
   if (comment) lines.push(`コメント：${comment}`);
-  if (images.length > 0) lines.push(`添付画像：${images.length}枚（チャットに一緒に添付）`);
   document.getElementById("preview").textContent = lines.join("\n");
 }
 
-function copyText() {
+function copyAndOpen() {
   const text = document.getElementById("preview").textContent;
+  const btn = document.getElementById("copy-btn");
   navigator.clipboard.writeText(text).then(() => {
-    const btn = document.getElementById("copy-btn");
-    btn.textContent = "コピーしました！";
+    btn.textContent = "コピーしました！チャットを開きます";
     btn.classList.add("copied");
+    window.open(CHAT_URL, "_blank");
     setTimeout(() => {
-      btn.textContent = "結果をコピー";
+      btn.textContent = "コピーしてチャットを開く";
       btn.classList.remove("copied");
     }, 1800);
+  }).catch(() => {
+    window.open(CHAT_URL, "_blank");
   });
 }
 
 function resetAll() {
   for (const k in answers) delete answers[k];
   document.getElementById("comment").value = "";
-  images = [];
-  renderThumbs();
   renderQuestions();
   updatePreview();
 }
-
-function handleFiles(files) {
-  [...files].forEach(file => {
-    if (!file.type.startsWith("image/")) return;
-    const reader = new FileReader();
-    reader.onload = e => {
-      images.push(e.target.result);
-      renderThumbs();
-      updatePreview();
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-function renderThumbs() {
-  const thumbs = document.getElementById("thumbs");
-  thumbs.innerHTML = "";
-  images.forEach((src, idx) => {
-    const wrap = document.createElement("div");
-    wrap.className = "thumb-wrap";
-    wrap.innerHTML = `<img src="${src}"><button class="del-btn" onclick="removeImg(${idx})">×</button>`;
-    thumbs.appendChild(wrap);
-  });
-  document.getElementById("img-count").textContent = `（${images.length}枚）`;
-}
-
-function removeImg(idx) {
-  images.splice(idx, 1);
-  renderThumbs();
-  updatePreview();
-}
-
-document.getElementById("file-input").addEventListener("change", e => {
-  handleFiles(e.target.files);
-  e.target.value = "";
-});
-
-const dropZone = document.getElementById("drop-zone");
-dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
-dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
-dropZone.addEventListener("drop", e => {
-  e.preventDefault();
-  dropZone.classList.remove("dragover");
-  handleFiles(e.dataTransfer.files);
-});
 
 renderQuestions();
 updatePreview();
